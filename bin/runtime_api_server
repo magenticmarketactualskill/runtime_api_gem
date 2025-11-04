@@ -1,0 +1,36 @@
+#!/usr/bin/env ruby
+
+require_relative '../lib/runtime_api'
+
+# Configure logging
+RuntimeAPI.configure do |config|
+  config.logger = Logger.new(STDOUT)
+  config.logger.level = Logger::INFO
+end
+
+# Start cleanup thread
+cleanup_thread = Thread.new do
+  loop do
+    sleep 60 # Run cleanup every minute
+    begin
+      # This would need access to the lambda manager instance
+      # In a real implementation, you'd want to make this accessible
+      RuntimeAPI.logger.info "Running periodic cleanup..."
+    rescue => e
+      RuntimeAPI.logger.error "Cleanup error: #{e.message}"
+    end
+  end
+end
+
+# Start the server
+RuntimeAPI.logger.info "Starting Runtime API server on port #{ENV['AWS_LAMBDA_RUNTIME_API_PORT'] || 9001}"
+server = RuntimeAPI::Server.new
+
+# Handle graceful shutdown
+trap('INT') do
+  RuntimeAPI.logger.info "Shutting down server..."
+  cleanup_thread.kill
+  exit
+end
+
+server.run!
